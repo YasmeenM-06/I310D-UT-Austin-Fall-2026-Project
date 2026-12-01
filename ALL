@@ -1,0 +1,19 @@
+import pandas as pd
+import numpy as np
+from IPython.display import display
+from matplotlib import pyplot as plt
+
+
+#make a dataframe of the csv that contains the entire dataset from Kaggle
+df = pd.read_csv("daily.csv")
+display(df)
+
+# Filter the DataFrame for a specific date (e.g., '2026-09-25')
+target_date = '2026-09-25'
+Week1_df = df[df['date'] == '2026-09-25'].sort_values(by='followers', ascending = False).head(50)
+Week5_df = df[df['date'] == '2026-10-23'].sort_values(by='followers', ascending = False).head(50)
+
+# Display the filtered results
+display(Week1_df)
+
+display(Week5_df)
