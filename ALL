@@ -17,3 +17,69 @@ Week5_df = df[df['date'] == '2026-10-23'].sort_values(by='followers', ascending 
 display(Week1_df)
 
 display(Week5_df)
+
+
+# We created a graph with Week 1 and plotted the category counts
+category_counts = Week1_df['category'].value_counts()
+plt.figure(figsize=(10, 5))
+plt.bar(category_counts.index, category_counts.values)
+plt.xticks(rotation=45)
+plt.ylabel('Number of Accounts')
+plt.xlabel('Category')
+plt.title('Top 50 Instagram Accounts by Category')
+plt.show()
+
+
+# We copied this step for Week 5, plotting the category counts
+category_counts = Week5_df['category'].value_counts()
+plt.figure(figsize=(10, 5))
+plt.bar(category_counts.index, category_counts.values)
+plt.xticks(rotation=45)
+plt.ylabel('Number of Accounts')
+plt.xlabel('Category')
+plt.title('Top 50 Instagram Accounts by Category 5')
+plt.show()
+
+"""
+We noticed that the categories switched counts 
+so we wanted to check if some people in the top 50 
+in week 1 got bumped off and replaced with others. 
+We created two dictionaries that would store the users
+in each week and then check if the user was found 
+again in the other week. 
+"""
+
+count1 = {}
+count2 = {}
+
+for username in Week1_df['username']:
+  count1[username] = 1
+
+for username in Week5_df['username']:
+  if username in count1:
+    count1[username] += 1
+
+print('Week 1')
+for i in count1:
+  if count1[i] == 1:
+    print(i)
+
+
+for username in Week5_df['username']:
+  count2[username] = 1
+
+for username in Week1_df['username']:
+  if username in count2:
+    count2[username] += 1
+print()
+print('Week 5')
+for i in count2:
+  if count2[i] == 1:
+    print(i)
+
+
+
+
+
+
+
