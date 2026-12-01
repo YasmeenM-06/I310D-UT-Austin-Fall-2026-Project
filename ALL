@@ -77,6 +77,54 @@ for i in count2:
   if count2[i] == 1:
     print(i)
 
+# Merge Week 1 and Week 5 dataframes on 'username' to match the accounts
+merged_df = pd.merge(
+    Week1_df[['username', 'name', 'followers', 'category']],
+    Week5_df[['username', 'followers']],
+    on='username',
+    suffixes=('_week1', '_week5')
+)
+
+# Calculate the follower growth (difference)
+merged_df['follower_difference'] = merged_df['followers_week5'] - merged_df['followers_week1']
+
+# Sort by difference to see who gained the most
+merged_df = merged_df.sort_values(by='follower_difference', ascending=False)
+
+# Display the resulting dataframe with relevant columns
+display(merged_df[['username', 'name', 'category', 'followers_week1', 'followers_week5', 'follower_difference']])
+
+# Calculate percentage growth
+merged_df['growth_percent'] = (
+    (merged_df['followers_week5'] - merged_df['followers_week1'])
+    / merged_df['followers_week1']
+    * 100
+)
+
+# Sort and graph
+plot_df = merged_df.sort_values('growth_percent')
+
+plt.figure(figsize=(10, 14))
+plt.barh(plot_df['username'], plot_df['growth_percent'])
+plt.axvline(0, color='black', linewidth=1)
+
+plt.xlabel('Follower change (%)')
+plt.ylabel('Instagram account')
+plt.title('Instagram follower growth: September 25–October 23, 2026')
+plt.tight_layout()
+plt.show()
+
+category_growth = (
+    merged_df.groupby('category')['growth_percent']
+    .agg(
+        accounts='count',
+        mean_growth_percent='mean',
+        median_growth_percent='median'
+    )
+    .sort_values('mean_growth_percent', ascending=False)
+)
+
+display(category_growth.round(4))
 
 
 
