@@ -126,6 +126,162 @@ category_growth = (
 
 display(category_growth.round(4))
 
+from scipy.stats import ttest_ind
+
+# Select the two comparison groups. dropna removes missing growth measurements;
+# a missing measurement is not evidence of zero growth.
+music = merged_df.loc[
+    merged_df['category'] == 'Music', 'growth_percent'
+].dropna()
+
+sports = merged_df.loc[
+    merged_df['category'] == 'Sports', 'growth_percent'
+].dropna()
+
+# Welch's two-sided t-test compares average growth without assuming equal
+# variances in the two groups. The ordering makes the difference Sports - Music.
+result = ttest_ind(sports, music, equal_var=False)
+# The default 95% interval describes uncertainty in the difference of means.
+# The difference and its interval are measured in percentage points.
+interval = result.confidence_interval()
+
+print(f"Music: {len(music)} accounts, average growth {music.mean():.4f}%")
+print(f"Sports: {len(sports)} accounts, average growth {sports.mean():.4f}%")
+print(f"Sports minus Music: {sports.mean() - music.mean():.4f} percentage points")
+print(f"95% confidence interval: [{interval.low:.4f}, {interval.high:.4f}]")
+print(f"P-value: {result.pvalue:.4f}")
+
+import pandas as pd
+from sklearn.model_selection import train_test_split
+from sklearn.compose import ColumnTransformer
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.pipeline import make_pipeline
+from sklearn.linear_model import LogisticRegression
+
+# Get country, category, and followers from the starting date
+# Get predictors from the starting-date records and attach them by username.
+# Country is an account association; it does not identify follower locations.
+start_accounts = df.loc[
+    pd.to_datetime(df['date']).eq(pd.Timestamp('2026-09-25')),
+    ['username', 'followers', 'country', 'category']
+].copy()
+
+# Calculate starting rank: largest follower count = rank 1
+# The supplied rank column refers to the source's latest ranking, so it could
+# reveal later information. Recalculate rank from starting follower counts.
+# method='min' gives tied counts the same best available rank.
+start_accounts['starting_rank'] = start_accounts['followers'].rank(
+    ascending=False, method='min'
+)
+
+# Attach these starting characteristics to your growth results
+# Keep the existing matched cohort and add the three starting predictors.
+# A left join keeps every row from merged_df. one_to_one checks that usernames
+# are unique in both tables, preventing accidental duplication of accounts.
+ml_df = merged_df[['username', 'growth_percent']].merge(
+    start_accounts[
+        ['username', 'country', 'category', 'starting_rank']
+    ],
+    on='username',
+    how='left',
+    validate='one_to_one'
+)
+
+# Stop if a required growth value or starting rank is missing.
+# This check does not restore the three accounts excluded by the earlier merge.
+assert ml_df[['growth_percent', 'starting_rank']].notna().all().all(), \
+    "Some accounts are missing growth or starting rank."
+
+# Keep usernames as row identifiers, not predictors. Sorting fixes the account
+# order so the same data and random seed reproduce the same split.
+ml_df = ml_df.set_index('username').sort_index()
+# Keep accounts with missing labels by giving those labels an explicit name.
+ml_df[['country', 'category']] = (
+    ml_df[['country', 'category']].fillna('Unknown')
+)
+
+# Three inputs; answer label remains Gain versus No gain
+# X contains only the information the model may use to make a prediction.
+# Ending followers and growth stay out of X because they reveal the answer.
+X = ml_df[['country', 'category', 'starting_rank']]
+# y is the observed answer: 1 = positive growth; 0 = no growth or a loss.
+# This 0% growth cutoff defines the label; it is not a model-score threshold.
+y = (ml_df['growth_percent'] > 0).astype(int)
+
+# Reserve 20% of accounts for testing and train on the remaining accounts.
+# stratify approximately preserves the class proportions; it does not make
+# the classes equal in size. Seed 42 makes the split repeatable, not better.
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.20, stratify=y, random_state=42
+)
+
+# Apply different transformations to the numeric and categorical inputs.
+# StandardScaler centers/scales rank. OneHotEncoder turns category/country
+# names into indicator columns without assigning an order to the names.
+# Unseen test labels are allowed and get zeros in that field's indicator columns.
+preprocess = ColumnTransformer([
+    ('rank', StandardScaler(), ['starting_rank']),
+    ('groups', OneHotEncoder(handle_unknown='ignore'),
+     ['country', 'category'])
+])
+
+# The pipeline fits preprocessing on training data and reuses it for testing.
+# Logistic regression is a classifier despite having "regression" in its name.
+# balanced weights give the less common class more weight during training;
+# they do not guarantee fair predictions. max_iter limits optimization steps.
+model = make_pipeline(
+    preprocess,
+    LogisticRegression(class_weight='balanced', max_iter=1000)
+)
+
+# Fit only on training accounts. The test accounts are held aside for evaluation.
+model.fit(X_train, y_train)
+
+print("Training accounts:", len(X_train))
+print("Testing accounts:", len(X_test))
+
+from sklearn.dummy import DummyClassifier
+from sklearn.metrics import (
+    accuracy_score, balanced_accuracy_score, classification_report
+)
+
+# Baseline: always predict the most common training label
+# The baseline learns the most frequent TRAINING label and always predicts it.
+# Compare against this simple rule before claiming the trained model is useful.
+baseline = DummyClassifier(strategy='most_frequent')
+baseline.fit(X_train, y_train)
+
+rows = []
+
+# Evaluate both models on exactly the same held-out test accounts.
+for name, estimator in [
+    ('Baseline', baseline),
+    ('Logistic regression', model)
+]:
+    predictions = estimator.predict(X_test)
+
+    # Accuracy counts all correct predictions. Balanced accuracy averages the
+    # recall for No gain and Gain, giving both classes equal importance.
+    rows.append({
+        'Model': name,
+        'Accuracy': accuracy_score(y_test, predictions),
+        'Balanced accuracy': balanced_accuracy_score(y_test, predictions)
+    })
+
+display(pd.DataFrame(rows).round(3))
+
+# Precision: of the accounts predicted in a class, how many were correct?
+# Recall: of the accounts actually in a class, how many did the model find?
+# F1 combines precision and recall; support is the actual class count.
+# zero_division=0 prints 0 when a metric has a zero denominator.
+print(classification_report(
+    y_test,
+    model.predict(X_test),
+    labels=[0, 1],
+    target_names=['No gain', 'Gain'],
+    zero_division=0
+))
+
 
 
 
