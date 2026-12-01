@@ -282,8 +282,123 @@ print(classification_report(
     zero_division=0
 ))
 
+#Lime Tabular Explainer
+%pip install -q lime
 
+from lime.lime_tabular import LimeTabularExplainer
 
+features = ['country', 'category', 'starting_rank']
+
+# Create category codes using training accounts
+levels = {
+    col: ['<unseen>'] + sorted(X_train[col].unique().tolist())
+    for col in ['country', 'category']
+}
+
+def lime_array(frame):
+    encoded = frame[features].copy()
+
+    for col in ['country', 'category']:
+        lookup = {
+            name: i for i, name in enumerate(levels[col])
+        }
+        encoded[col] = encoded[col].map(lookup).fillna(0)
+
+    return encoded.to_numpy(dtype=float)
+
+# Convert LIME's codes back into inputs for your trained model
+def lime_predict(array):
+    decoded = pd.DataFrame(array, columns=features)
+
+    for col in ['country', 'category']:
+        decoded[col] = [
+            levels[col][int(code)] for code in decoded[col]
+        ]
+
+    return model.predict_proba(decoded)
+
+explainer = LimeTabularExplainer(
+    lime_array(X_train),
+    feature_names=features,
+    class_names=['No gain', 'Gain'],
+    categorical_features=[0, 1],
+    categorical_names={
+        0: levels['country'],
+        1: levels['category']
+    },
+    mode='classification',
+    random_state=42
+)
+
+# Choose the first test account alphabetically
+example = X_test.sort_index().iloc[[0]]
+username = example.index[0]
+
+explanation = explainer.explain_instance(
+    lime_array(example)[0],
+    lime_predict,
+    labels=[1],
+    num_features=3,
+    num_samples=2000
+)
+
+print("Account:", username)
+print("Actual:", ['No gain', 'Gain'][int(y_test.loc[username])])
+print("Predicted:", ['No gain', 'Gain'][int(model.predict(example)[0])])
+print("Local explanation fit (R²):", round(explanation.score, 3))
+
+display(pd.DataFrame(
+    explanation.as_list(label=1),
+    columns=['Condition', 'Local weight for Gain']
+))
+
+explanation.as_pyplot_figure(label=1)
+plt.title(f'LIME: support for Gain — @{username}')
+plt.tight_layout()
+plt.show()
+
+# Compare actual labels with model predictions
+label_names = {0: 'No gain', 1: 'Gain'}
+
+test_results = X_test.copy()
+
+test_results['actual_label'] = y_test.map(label_names)
+test_results['model_score'] = model.predict_proba(X_test)[:, 1]
+
+test_results['predicted_label'] = pd.Series(
+    model.predict(X_test),
+    index=X_test.index
+).map(label_names)
+
+test_results['correct'] = (
+    test_results['actual_label']
+    == test_results['predicted_label']
+)
+
+display(test_results)
+
+print(
+    "Model accuracy:",
+    round(test_results['correct'].mean() * 100, 1),
+    "%"
+)
+
+#Group Accuracies
+for group in ['country', 'category']:
+    results = test_results.groupby(group).agg(
+        total=('correct', 'count'),
+        correct=('correct', 'sum'),
+        accuracy=('correct', 'mean')
+    )
+
+    results['accuracy'] = results['accuracy'] * 100
+
+    print("Accuracy by", group)
+    display(results)
+
+# Inspect mistakes, like in the Detoxify assignment
+incorrect = test_results[test_results['correct'] == False]
+display(incorrect)
 
 
 
