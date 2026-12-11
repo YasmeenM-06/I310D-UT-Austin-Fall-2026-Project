@@ -1,6 +1,8 @@
 ## I310D-UT-Austin-Fall-2026-Final-Project
 
-Final project for I310D: Introduction to Human-Centered Data Science
+Final project for I 310D: Introduction to Human-Centered Data Science
+
+**Professor:** Dr. Abhijit Mishra
 
 ## Group Members
 
