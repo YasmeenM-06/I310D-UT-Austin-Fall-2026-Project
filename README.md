@@ -36,9 +36,7 @@ We also compared average percentage follower growth between Music and Sports acc
 4. Upload daily.csv to the Colab runtime using the Files panel. DO NOT CHANGE THE FILE NAME.
 5. Install the required libraries before running the analysis. If libraries are not being downloaded, add a code cell at the top with this:
    
-"""python
-%pip install pandas numpy matplotlib scipy scikit-learn lime ipython
-"""
+"%pip install pandas numpy matplotlib scipy scikit-learn lime ipython"
 
 6. Run the notebook cells from top to bottom (or just click "Run all").
 
