@@ -26,6 +26,7 @@ We also compared average percentage follower growth between Music and Sports acc
 - I310D_Project_Instagram_Follower_Growth.ipynb: Final notebook containing all the code, comments, graphs, model evaluation, analysis, statistical test, and LIME explanation.
 - daily.csv: Instagram account data used for the analysis. Sourced from Kaggle by Arkhip Lisitsa and comes from FastSocial Top Charts.
 - ALL: Initial text copy of the analysis code.
+- I310D_Instagram_Follower_Growth_Report.pdf: Final project report
 - README.md: Project overview and instructions.
 
 ## How to Run the Notebook
@@ -41,3 +42,7 @@ We also compared average percentage follower growth between Music and Sports acc
 6. Run the notebook cells from top to bottom (or just click "Run all").
 
 If the notebook includes an upload prompt, select daily.csv when prompted. Temporary data files may need to be uploaded again after the Colab runtime resets.
+
+## Final Report
+
+[Read our final project report](I310D_Instagram_Follower_Growth_Report.pdf)
